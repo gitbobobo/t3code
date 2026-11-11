@@ -136,6 +136,7 @@ import {
   resolveSidebarDeviceCountsState,
   sidebarProjectGroupServesEnvironment,
   resolveSidebarDeviceProject,
+  resolveSidebarDeviceDelegatedUnderParent,
 } from "./SidebarDeviceScope.logic";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
@@ -936,7 +937,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       item.value === "all" || deviceProjectGroups.some((group) => group.projectKey === item.value),
   );
   const scopedEnvironmentIds = deviceScopeId === null ? null : new Set([deviceScopeId]);
-  const delegatedUnderParent = useDelegatedUnderParent();
+  const allDelegatedUnderParent = useDelegatedUnderParent();
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
@@ -1131,10 +1132,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ),
         );
   const threads = useQuietThreadShells();
+  const delegatedUnderParent = resolveSidebarDeviceDelegatedUnderParent(
+    threads,
+    allDelegatedUnderParent,
+    deviceScopeId,
+  );
   const threadLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const deviceCards: SidebarDeviceCard[] = (() => {
     if (environments.length <= 1) return [];
-    const countsByEnvironment = countSidebarThreadsByDevice(threads, threadLastVisitedAtById);
+    const countsByEnvironment = countSidebarThreadsByDevice(
+      threads,
+      threadLastVisitedAtById,
+      allDelegatedUnderParent,
+    );
     const primaryFirst = [...environments].sort((left, right) => {
       const leftPrimary = left.environmentId === primaryEnvironmentId;
       const rightPrimary = right.environmentId === primaryEnvironmentId;

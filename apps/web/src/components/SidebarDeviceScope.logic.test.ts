@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { type SidebarThreadSummary } from "../types";
 import { makeThreadFixture } from "../test-fixtures";
 import {
@@ -10,11 +11,47 @@ import {
   resolveAllDevicesCountsState,
   resolveSidebarDeviceCountsState,
   resolveSidebarDeviceScope,
+  resolveSidebarDeviceDelegatedUnderParent,
   selectVisibleSidebarDeviceCards,
   sidebarProjectGroupServesEnvironment,
   resolveSidebarDeviceProject,
   type SidebarDeviceStatusCounts,
 } from "./SidebarDeviceScope.logic";
+import { filterSidebarV2VisibleThreads } from "./Sidebar.logic";
+
+describe("device-scoped delegated threads", () => {
+  it("lists a delegated task when its parent belongs to another device", () => {
+    const parent = makeThreadFixture({ environmentId: EnvironmentId.make("env-a") });
+    const task = makeThreadFixture({
+      id: ThreadId.make("task"),
+      environmentId: EnvironmentId.make("env-b"),
+      delegatedFrom: {
+        environmentId: parent.environmentId,
+        threadId: parent.id,
+        title: parent.title,
+      },
+    });
+    const child = makeThreadFixture({
+      id: ThreadId.make("child"),
+      environmentId: task.environmentId,
+      delegatedFrom: { environmentId: task.environmentId, threadId: task.id, title: task.title },
+    });
+    const threads = [parent, task, child];
+    const hidden = new Set(
+      [task, child].map((thread) => threadKey(scopeThreadRef(thread.environmentId, thread.id))),
+    );
+    const listed = (scope: string | null) =>
+      filterSidebarV2VisibleThreads(
+        threads.filter((thread) => scope === null || thread.environmentId === scope),
+        null,
+        resolveSidebarDeviceDelegatedUnderParent(threads, hidden, scope),
+      );
+
+    expect(listed(null)).toEqual([parent]);
+    expect(listed("env-a")).toEqual([parent]);
+    expect(listed("env-b")).toEqual([task]);
+  });
+});
 
 // ── Sidebar device scope ────────────────────────────────────────────
 
@@ -283,6 +320,19 @@ describe("countSidebarThreadsByDevice", () => {
 
   it("returns an empty tally when there is nothing to count", () => {
     expect(countSidebarThreadsByDevice([]).size).toBe(0);
+  });
+
+  it("counts delegated tasks only when they have their own sidebar row", () => {
+    const parent = thread({ environmentId: "env-a", status: "running" });
+    const task = thread({ environmentId: "env-b", status: "running" });
+    const hidden = new Set([`env-b\u0000${task.id}`]);
+    const counts = countSidebarThreadsByDevice([parent, task], undefined, hidden);
+    expect(counts.get("env-a")?.working).toBe(1);
+    expect(counts.has("env-b")).toBe(false);
+
+    const standalone = countSidebarThreadsByDevice([parent, task], undefined, new Set());
+    expect(standalone.get("env-a")?.working).toBe(1);
+    expect(standalone.get("env-b")?.working).toBe(1);
   });
 });
 

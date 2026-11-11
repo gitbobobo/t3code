@@ -1,10 +1,11 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { SidebarThreadSummary } from "../types";
 
 import {
   hasUnseenCompletion,
-  isSidebarHiddenThread,
   resolveSidebarThreadStatus,
   resolveThreadLastVisitedAt,
   type SidebarThreadStatus,
@@ -12,6 +13,25 @@ import {
 } from "./Sidebar.logic";
 
 export type { SidebarThreadStatus } from "./Sidebar.logic";
+
+export function resolveSidebarDeviceDelegatedUnderParent(
+  threads: readonly Pick<SidebarThreadSummary, "id" | "environmentId" | "delegatedFrom">[],
+  delegatedUnderParent: ReadonlySet<string>,
+  scopeEnvironmentId: string | null,
+): ReadonlySet<string> {
+  if (scopeEnvironmentId === null) return delegatedUnderParent;
+  const hidden = new Set(delegatedUnderParent);
+  for (const thread of threads) {
+    if (
+      thread.environmentId === scopeEnvironmentId &&
+      thread.delegatedFrom != null &&
+      thread.delegatedFrom.environmentId !== scopeEnvironmentId
+    ) {
+      hidden.delete(threadKey({ environmentId: thread.environmentId, threadId: thread.id }));
+    }
+  }
+  return hidden;
+}
 
 export type SidebarDeviceStatusCounts = Readonly<Record<SidebarThreadStatus, number>> & {
   readonly completed: number;
@@ -80,13 +100,18 @@ export function countSidebarThreadsByDevice<
 >(
   threads: readonly TThread[],
   lastVisitedAtByThreadKey?: Readonly<Record<string, string>>,
+  delegatedUnderParent: ReadonlySet<string> = new Set(),
 ): ReadonlyMap<string, SidebarDeviceStatusCounts> {
   const countsByEnvironment = new Map<string, SidebarDeviceStatusCounts>();
   for (const thread of threads) {
     if (
       thread.archivedAt !== null ||
       thread.settledOverride === "settled" ||
-      isSidebarHiddenThread(thread)
+      isShownUnderParent(
+        { environmentId: thread.environmentId, threadId: thread.id },
+        thread.lineage,
+        delegatedUnderParent,
+      )
     )
       continue;
     const counts = {
