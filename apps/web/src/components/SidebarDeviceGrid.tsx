@@ -1,5 +1,6 @@
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type { EnvironmentMachineKind } from "@t3tools/contracts";
+import { select, useGT } from "gt-react";
 import { CheckCircle2, ClockIcon, MonitorSmartphoneIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -31,18 +32,6 @@ const DEVICE_STATUS_ORDER: readonly SidebarThreadStatus[] = [
   "limited",
   "ready",
 ];
-
-const DEVICE_STATUS_LABELS: Record<SidebarThreadStatus, string> = {
-  request: "pending request",
-  approval: "pending approval",
-  input: "awaiting input",
-  preparing: "preparing",
-  working: "working",
-  waiting: "waiting",
-  failed: "failed",
-  limited: "usage limited",
-  ready: "ready",
-};
 
 // Semantic colors follow the client's theme for attention, work, and failure.
 const DEVICE_STATUS_DOT_CLASS_NAMES: Record<SidebarThreadStatus, string> = {
@@ -92,22 +81,25 @@ function compactSyncAgeLabel(syncedAt: string): string | null {
 /** The counts row, plus the card's tooltip text: cached totals are labelled
     with their sync age and the roll-up admits incomplete data instead of
     presenting it as live. */
-function deviceCountsRow(countsState: SidebarDeviceCountsState): {
+function deviceCountsRow(
+  countsState: SidebarDeviceCountsState,
+  gt: ReturnType<typeof useGT>,
+): {
   readonly row: ReactNode;
   readonly tooltip: string;
 } {
   if (countsState.kind === "loading") {
+    const tooltip = gt`Syncing…`;
     return {
-      row: <span className="truncate text-3xs text-sidebar-muted-foreground/60">Syncing…</span>,
-      tooltip: "Syncing…",
+      row: <span className="truncate text-3xs text-sidebar-muted-foreground/60">{tooltip}</span>,
+      tooltip,
     };
   }
   if (countsState.kind === "unknown") {
+    const tooltip = gt`Counts unknown`;
     return {
-      row: (
-        <span className="truncate text-3xs text-sidebar-muted-foreground/60">Counts unknown</span>
-      ),
-      tooltip: "Counts unknown",
+      row: <span className="truncate text-3xs text-sidebar-muted-foreground/60">{tooltip}</span>,
+      tooltip,
     };
   }
   const isCached = countsState.kind === "cached";
@@ -115,33 +107,46 @@ function deviceCountsRow(countsState: SidebarDeviceCountsState): {
   const syncAge = isCached || isSynchronizing ? compactSyncAgeLabel(countsState.syncedAt) : null;
   const statePrefix = isCached
     ? syncAge === null
-      ? "Offline · cached counts"
-      : `Offline · last synced ${syncAge} ago`
+      ? gt`Offline · cached counts`
+      : gt`Offline · last synced ${{ syncAge }} ago`
     : isSynchronizing
       ? syncAge === null
-        ? "Syncing · cached counts"
-        : `Syncing · last synced ${syncAge} ago`
+        ? gt`Syncing · cached counts`
+        : gt`Syncing · last synced ${{ syncAge }} ago`
       : countsState.kind === "mixed"
         ? countsState.hasCachedData && !countsState.isComplete
-          ? "Includes cached data · statistics incomplete"
+          ? gt`Includes cached data · statistics incomplete`
           : countsState.hasCachedData
-            ? "Includes cached data"
-            : "Statistics incomplete"
+            ? gt`Includes cached data`
+            : gt`Statistics incomplete`
         : null;
   const chips = deviceStatusChips(countsState.counts);
   const summary = chips
-    .map(({ status, count }) => `${count} ${DEVICE_STATUS_LABELS[status]}`)
+    .map(
+      ({ status, count }) =>
+        gt`${{ count }} ${select(
+          { status },
+          {
+            request: "pending request",
+            approval: "pending approval",
+            input: "awaiting input",
+            preparing: "preparing",
+            working: "working",
+            waiting: "waiting",
+            failed: "failed",
+            limited: "usage limited",
+            other: "ready",
+          },
+        )}`,
+    )
     .join(", ");
-  const completedSummary =
-    countsState.counts.completed > 0 ? `${countsState.counts.completed} completed` : null;
+  const completed = countsState.counts.completed;
+  const completedSummary = completed > 0 ? gt`${{ completed }} completed` : null;
   if (chips.length === 0 && completedSummary === null) {
+    const tooltip = statePrefix ?? gt`No threads`;
     return {
-      row: (
-        <span className="text-3xs text-sidebar-muted-foreground/60">
-          {statePrefix ?? "No threads"}
-        </span>
-      ),
-      tooltip: statePrefix ?? "No threads",
+      row: <span className="text-3xs text-sidebar-muted-foreground/60">{tooltip}</span>,
+      tooltip,
     };
   }
   return {
@@ -188,6 +193,7 @@ export function SidebarDeviceGrid(props: {
   readonly selectedKey: string | null;
   readonly onSelect: (key: string | null) => void;
 }) {
+  const gt = useGT();
   const [isExpanded, setIsExpanded] = useState(false);
   const hasOverflow = props.cards.length > SIDEBAR_DEVICE_GRID_VISIBLE_CARDS;
   const { visible } = selectVisibleSidebarDeviceCards(
@@ -199,12 +205,12 @@ export function SidebarDeviceGrid(props: {
     <div className="flex flex-col gap-1">
       <div
         role="group"
-        aria-label="Filter threads by environment"
+        aria-label={gt`Filter threads by environment`}
         className="grid grid-cols-2 gap-1"
       >
         {visible.map((card) => {
           const isSelected = card.key === props.selectedKey;
-          const { row, tooltip } = deviceCountsRow(card.countsState);
+          const { row, tooltip } = deviceCountsRow(card.countsState, gt);
           return (
             <Tooltip key={card.key ?? "all-environments"}>
               <TooltipTrigger
@@ -264,8 +270,8 @@ export function SidebarDeviceGrid(props: {
           className="cursor-pointer text-left text-2xs font-medium text-sidebar-muted-foreground/55 transition-colors hover:text-sidebar-foreground"
         >
           {isExpanded
-            ? "Show fewer environments"
-            : `Expand all environments (${props.cards.length})`}
+            ? gt`Show fewer environments`
+            : gt`Expand all environments (${{ count: props.cards.length }})`}
         </button>
       ) : null}
     </div>

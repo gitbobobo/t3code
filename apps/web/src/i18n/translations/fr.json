@@ -23137,5 +23137,39 @@
   "15cf1e5f6faf65ee": "Aucune voix ne correspond.",
   "466fedece1f482ae": "Modèle",
   "b04d07a7e53f477b": "Le modèle OpenRouter qui transcrit votre dictée.",
-  "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs"
+  "e7099a2abf7a2773": "tts synthèse vocale parler lecture à voix haute voix lecture Grok OpenRouter ElevenLabs",
+  "2c191948941512bf": ["Aucune discussion sur ", ["device"], " pour le moment"],
+  "c4664e872a13bbbb": "Filtrer les discussions par environnement",
+  "a26f318d52fe030a": "Afficher moins d’environnements",
+  "c9225e68edc2b488": ["Développer tous les environnements (", ["count"], ")"],
+  "8f761dd2e82d6d3d": "Synchronisation…",
+  "94ea4ca5fa1e278b": "Totaux inconnus",
+  "1b854a30cabf6a78": "Hors ligne · totaux en cache",
+  "13c24a724ed02870": ["Hors ligne · dernière synchronisation il y a ", ["syncAge"]],
+  "3863d43f28a6c8c9": "Synchronisation · totaux en cache",
+  "8d6c6ed8e85c0af2": ["Synchronisation · dernière synchronisation il y a ", ["syncAge"]],
+  "e7b50e912bd32526": "Données en cache incluses · statistiques incomplètes",
+  "8d1ce2fb2d980d25": "Données en cache incluses",
+  "d307615bacf9e940": "Statistiques incomplètes",
+  "bca9dcbd7215668d": [["completed"], " terminés"],
+  "53a8473c6782e4a9": "Aucune discussion",
+  "68c430b4904a155a": [
+    ["count"],
+    " ",
+    [
+      "status",
+      "select",
+      {
+        "approval": "approbation en attente",
+        "failed": "en échec",
+        "input": "réponse attendue",
+        "limited": "limite d’utilisation",
+        "other": "prêts",
+        "preparing": "en préparation",
+        "request": "demande en attente",
+        "waiting": "en attente",
+        "working": "en cours"
+      }
+    ]
+  ]
 }

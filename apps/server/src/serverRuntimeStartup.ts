@@ -53,6 +53,7 @@ import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { getServerOwners } from "./telemetry/Identify.ts";
 import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   headlessServeOutput,
   resolveHeadlessConnectionString,
@@ -391,6 +392,7 @@ export const openStartupBrowser = Effect.gen(function* () {
       serverConfig.devUrl?.toString() ??
       resolveHeadlessConnectionString(serverConfig.host, serverConfig.port, {
         privateNetworkOnly: serverConfig.privateNetworkOnly,
+        platform: yield* HostProcess.Platform,
       });
     yield* announceStartupPairingUrl(yield* serverAuth.issueStartupPairingUrl(pairingOrigin));
   }
