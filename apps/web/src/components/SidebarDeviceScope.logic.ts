@@ -2,17 +2,25 @@ import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connect
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
-import type { SidebarThreadSummary } from "../types";
-
 import {
   hasUnseenCompletion,
-  resolveSidebarThreadStatus,
-  resolveThreadLastVisitedAt,
-  type SidebarThreadStatus,
-  type SidebarThreadStatusInput,
-} from "./Sidebar.logic";
+  resolveThreadListStatus,
+  type ThreadListStatus,
+  type ThreadListStatusInput,
+} from "@t3tools/client-runtime/state/thread-status";
+import type { SidebarThreadSummary } from "../types";
+import { resolveThreadLastVisitedAt } from "./Sidebar.logic";
 
-export type { SidebarThreadStatus } from "./Sidebar.logic";
+/** The grid's count buckets: every row status except the three connection
+ * states, which the card reports through its connection dot instead. */
+export type SidebarThreadStatus = Exclude<
+  ThreadListStatus,
+  "connecting" | "reconnecting" | "offline"
+>;
+
+function isSidebarThreadStatus(status: ThreadListStatus): status is SidebarThreadStatus {
+  return status !== "connecting" && status !== "reconnecting" && status !== "offline";
+}
 
 export function resolveSidebarDeviceDelegatedUnderParent(
   threads: readonly Pick<SidebarThreadSummary, "id" | "environmentId" | "delegatedFrom">[],
@@ -84,7 +92,7 @@ export function createEmptySidebarDeviceStatusCounts(): SidebarDeviceStatusCount
 }
 
 export function countSidebarThreadsByDevice<
-  TThread extends SidebarThreadStatusInput &
+  TThread extends ThreadListStatusInput &
     Pick<
       SidebarThreadSummary,
       | "id"
@@ -114,10 +122,14 @@ export function countSidebarThreadsByDevice<
       )
     )
       continue;
+    const fullStatus = resolveThreadListStatus(thread);
+    // A disconnected environment's cached shell has no live status; the card's
+    // connection dot carries that state, so the thread joins no count bucket.
+    if (!isSidebarThreadStatus(fullStatus)) continue;
     const counts = {
       ...(countsByEnvironment.get(thread.environmentId) ?? createEmptySidebarDeviceStatusCounts()),
     };
-    const status = resolveSidebarThreadStatus(thread);
+    const status = fullStatus;
     const lastVisitedAt = resolveThreadLastVisitedAt(
       thread.lastVisitedAt,
       lastVisitedAtByThreadKey?.[scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id))],

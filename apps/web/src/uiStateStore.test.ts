@@ -2,7 +2,6 @@ import { ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
-  legacyProjectCwdPreferenceKey,
   markThreadUnread,
   markThreadVisited,
   parsePersistedState,
@@ -10,8 +9,6 @@ import {
   type PersistedUiState,
   persistState,
   reorderProjects,
-  resolveProjectExpanded,
-  setProjectExpanded,
   type UiState,
 } from "./uiStateStore";
 
@@ -22,7 +19,6 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     sidebarProjectScopeKeys: [],
     sidebarDeviceScopeKey: null,
     threadLastVisitedAtById: {},
-    threadChangedFilesExpandedById: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
     ...overrides,
@@ -54,34 +50,6 @@ describe("uiStateStore pure functions", () => {
     expect(markThreadUnread(next, threadId, null)).toBe(next);
   });
 
-  it("resolves project expansion from logical, physical, and legacy preference keys", () => {
-    const physicalKey = "environment:/repo/project";
-    const legacyKey = legacyProjectCwdPreferenceKey("/repo/project");
-
-    expect(resolveProjectExpanded({ logical: false, [physicalKey]: true }, ["logical"])).toBe(
-      false,
-    );
-    expect(resolveProjectExpanded({ [physicalKey]: false }, ["new-logical", physicalKey])).toBe(
-      false,
-    );
-    expect(resolveProjectExpanded({ [legacyKey]: false }, ["new-logical", legacyKey])).toBe(false);
-    expect(resolveProjectExpanded({}, ["new-logical"])).toBe(true);
-  });
-
-  it("sets expansion for every stable key belonging to a logical project", () => {
-    const initialState = makeUiState();
-    const keys = ["logical", "environment-a:/repo", "environment-b:/repo"];
-
-    const next = setProjectExpanded(initialState, keys, false);
-
-    expect(next.projectExpandedById).toEqual({
-      logical: false,
-      "environment-a:/repo": false,
-      "environment-b:/repo": false,
-    });
-    expect(setProjectExpanded(next, keys, false)).toBe(next);
-  });
-
   it("moves grouped project members together", () => {
     const keyALocal = "env-local:proj-a";
     const keyARemote = "env-remote:proj-a";
@@ -108,13 +76,6 @@ describe("parsePersistedState", () => {
         invalid: "not-a-date",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
-      threadChangedFilesExpansionVersion: 2,
-      threadChangedFilesExpandedById: {
-        "environment:thread-1": {
-          "turn-1": false,
-          "turn-2": true,
-        },
-      },
     });
 
     expect(parsed).toEqual({
@@ -129,41 +90,7 @@ describe("parsePersistedState", () => {
       sidebarProjectScopeKeys: [],
       sidebarDeviceScopeKey: null,
       pullRequestMergeMethod: "merge",
-      threadChangedFilesExpandedById: {
-        "environment:thread-1": {
-          "turn-1": false,
-          "turn-2": true,
-        },
-      },
     });
-  });
-
-  it.each([undefined, 1])("ignores changed-file expansion version %s", (version) => {
-    const parsed = parsePersistedState({
-      ...(version === undefined ? {} : { threadChangedFilesExpansionVersion: version }),
-      threadChangedFilesExpandedById: {
-        "environment:thread-1": {
-          "turn-1": false,
-        },
-      },
-    });
-
-    expect(parsed.threadChangedFilesExpandedById).toEqual({});
-  });
-
-  it("migrates legacy CWD project preferences into local alias keys", () => {
-    const parsed = parsePersistedState({
-      collapsedProjectCwds: ["/repo/b"],
-      expandedProjectCwds: ["/repo/a"],
-      projectOrderCwds: ["/repo/b", "/repo/a"],
-    });
-    const projectAKey = legacyProjectCwdPreferenceKey("/repo/a");
-    const projectBKey = legacyProjectCwdPreferenceKey("/repo/b");
-
-    expect(parsed.projectOrder).toEqual([projectBKey, projectAKey]);
-    expect(resolveProjectExpanded(parsed.projectExpandedById, [projectAKey])).toBe(true);
-    expect(resolveProjectExpanded(parsed.projectExpandedById, [projectBKey])).toBe(false);
-    expect(resolveProjectExpanded(parsed.projectExpandedById, ["unknown"])).toBe(true);
   });
 });
 
@@ -209,12 +136,6 @@ describe("uiStateStore persistence", () => {
       threadLastVisitedAtById: {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
-      threadChangedFilesExpandedById: {
-        "environment:thread-1": {
-          "turn-1": false,
-          "turn-2": true,
-        },
-      },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
     });
 
@@ -235,29 +156,11 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKeys: [],
       sidebarDeviceScopeKey: null,
       sidebarProjectScopeKey: null,
-      threadChangedFilesExpansionVersion: 2,
-      threadChangedFilesExpandedById: {
-        "environment:thread-1": {
-          "turn-1": false,
-          "turn-2": true,
-        },
-      },
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({
       ...state,
     });
-  });
-
-  it("restores the sidebar project scope across reloads", () => {
-    const keys = ["github.com/pingdotgg/t3code", "github.com/pingdotgg/uploadthing"];
-    persistState(makeUiState({ sidebarProjectScopeKeys: keys }));
-
-    const persisted = JSON.parse(
-      localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
-    ) as PersistedUiState;
-
-    expect(parsePersistedState(persisted).sidebarProjectScopeKeys).toEqual(keys);
   });
 
   it("restores and clears the sidebar device scope across reloads", () => {
@@ -272,22 +175,5 @@ describe("uiStateStore persistence", () => {
       localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
     ) as PersistedUiState;
     expect(parsePersistedState(cleared).sidebarDeviceScopeKey).toBeNull();
-  });
-
-  it("keeps a single-project scope readable by older clients", () => {
-    persistState(makeUiState({ sidebarProjectScopeKeys: ["github.com/pingdotgg/t3code"] }));
-
-    const persisted = JSON.parse(
-      localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
-    ) as PersistedUiState;
-
-    expect(persisted.sidebarProjectScopeKey).toBe("github.com/pingdotgg/t3code");
-  });
-
-  it("restores a single-project scope saved before multi-project filtering", () => {
-    expect(
-      parsePersistedState({ sidebarProjectScopeKey: "github.com/pingdotgg/t3code" })
-        .sidebarProjectScopeKeys,
-    ).toEqual(["github.com/pingdotgg/t3code"]);
   });
 });

@@ -1,7 +1,6 @@
 import { useEffect } from "react";
 
 import { resolveSidebarDeviceScope } from "../components/SidebarDeviceScope.logic";
-import { useClientSettings } from "./useSettings";
 import { useEnvironments } from "../state/environments";
 import { useUiStateStore } from "../uiStateStore";
 
@@ -12,10 +11,10 @@ export function useSidebarDeviceScope() {
   const requestedEnvironmentId = useUiStateStore((state) => state.sidebarDeviceScopeKey);
   const setSidebarDeviceScopeKey = useUiStateStore((state) => state.setSidebarDeviceScopeKey);
   const { environments, isReady } = useEnvironments();
-  const legacySidebarEnabled = useClientSettings((settings) => settings.legacySidebarEnabled);
+  // The legacy sidebar is gone upstream, so the device grid is always enabled.
   const environmentIds = environments.map((environment) => String(environment.environmentId));
   const scopeEnvironmentId = resolveSidebarDeviceScope({
-    enabled: !legacySidebarEnabled,
+    enabled: true,
     catalogReady: isReady,
     environmentIds,
     requestedEnvironmentId,

@@ -17,7 +17,7 @@ import {
   resolveSidebarDeviceProject,
   type SidebarDeviceStatusCounts,
 } from "./SidebarDeviceScope.logic";
-import { filterSidebarV2VisibleThreads } from "./Sidebar.logic";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 
 describe("device-scoped delegated threads", () => {
   it("lists a delegated task when its parent belongs to another device", () => {
@@ -41,10 +41,9 @@ describe("device-scoped delegated threads", () => {
       [task, child].map((thread) => threadKey(scopeThreadRef(thread.environmentId, thread.id))),
     );
     const listed = (scope: string | null) =>
-      filterSidebarV2VisibleThreads(
+      filterVisibleThreadListThreads(
         threads.filter((thread) => scope === null || thread.environmentId === scope),
-        null,
-        resolveSidebarDeviceDelegatedUnderParent(threads, hidden, scope),
+        { delegatedUnderParent: resolveSidebarDeviceDelegatedUnderParent(threads, hidden, scope) },
       );
 
     expect(listed(null)).toEqual([parent]);

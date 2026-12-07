@@ -71,6 +71,9 @@ function fixture(rows: TestRow[]) {
     children: rows,
     ownerDocument: { defaultView: { matchMedia: () => media } },
     getBoundingClientRect: () => ({ top: 0 }),
+    closest: () => null,
+    getClientRects: () => [{}],
+    style: { paddingBottom: "" },
     append(node: TestRow) {
       parent.children.push(node);
       node.remove.mockImplementation(() => {
@@ -234,7 +237,7 @@ describe("sidebar list motion", () => {
     b.dragTranslate = -83;
     c.dragTranslate = 16;
     motion.update(false);
-    motion.release();
+    motion.release(0);
     layout([b, a, c]);
     a.dragTranslate = b.dragTranslate = c.dragTranslate = 0;
     motion.update(true);
@@ -251,7 +254,7 @@ describe("sidebar list motion", () => {
     motion.update(true);
     media.matches = true;
     a.dragTranslate = 100;
-    motion.release();
+    motion.release(0);
     layout([b, a]);
     a.dragTranslate = 0;
     motion.update(true);
