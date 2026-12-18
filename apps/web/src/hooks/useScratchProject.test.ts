@@ -35,13 +35,6 @@ function actions(
 }
 
 describe("scratchEnvironmentId", () => {
-  it("uses the selected device even when the primary offers a scratch root", () => {
-    expect(actions(local, "/local/scratch").scratchEnvironmentId(local, remote)).toBe(remote);
-  });
-
-  it("does not escape a selected device that cannot offer scratch threads", () => {
-    expect(actions(local, "/local/scratch", null).scratchEnvironmentId(local, remote)).toBeNull();
-  });
   it("prefers the primary environment over the one on screen", () => {
     expect(actions(local, "/local/scratch").scratchEnvironmentId(remote)).toBe(local);
     expect(actions(local, "/local/scratch").scratchEnvironmentId(null)).toBe(local);

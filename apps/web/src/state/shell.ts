@@ -68,11 +68,11 @@ export const liveShellEnvironmentIdsAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("web-live-shell-environment-ids"));
 
 export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
-  const catalog = AsyncResult.value(get(environmentCatalog.catalogAtom));
-  if (Option.isNone(catalog)) {
+  const catalog = get(environmentCatalog.catalogValueAtom);
+  if (!catalog.isReady || !catalogHasExpectedPrimary(catalog, expectsPrimaryEnvironment())) {
     return false;
   }
-  for (const environmentId of enabledEnvironmentIds(catalog.value)) {
+  for (const environmentId of enabledEnvironmentIds(catalog)) {
     if (Option.isSome(get(environmentShell.stateValueAtom(environmentId)).snapshot)) {
       continue;
     }
@@ -80,7 +80,11 @@ export const allEnvironmentShellsBootstrappedAtom = Atom.make((get) => {
       get(environmentCatalog.stateAtom(environmentId)),
       () => AVAILABLE_CONNECTION_STATE,
     );
-    if (connectionProjectionPhase(connection) !== "disconnected") {
+    // An enabled environment only reads as available until its supervisor publishes.
+    if (
+      connection.phase === "available" ||
+      connectionProjectionPhase(connection) !== "disconnected"
+    ) {
       return false;
     }
     if (connection.phase === "backoff" && connection.desired && connection.attempt <= 2) {
@@ -96,6 +100,13 @@ function catalogIsComplete(
   requiresPrimaryEnvironment: boolean,
 ): boolean {
   if (!catalog.isReady || catalog.entries.size === 0) return false;
+  return catalogHasExpectedPrimary(catalog, requiresPrimaryEnvironment);
+}
+
+function catalogHasExpectedPrimary(
+  catalog: EnvironmentCatalogState,
+  requiresPrimaryEnvironment: boolean,
+): boolean {
   return (
     !requiresPrimaryEnvironment ||
     Array.from(catalog.entries.values()).some(
@@ -132,51 +143,6 @@ export function expectsPrimaryEnvironment(): boolean {
   return !isHostedStaticApp() && !isLocalEnvironmentDisabled();
 }
 
-function shellStatesEqual(
-  left: ReadonlyMap<EnvironmentId, EnvironmentShellState>,
-  right: ReadonlyMap<EnvironmentId, EnvironmentShellState>,
-): boolean {
-  if (left.size !== right.size) return false;
-  for (const [environmentId, state] of left) {
-    const other = right.get(environmentId);
-    if (
-      other === undefined ||
-      other.status !== state.status ||
-      other.snapshot !== state.snapshot ||
-      other.error !== state.error
-    ) {
-      return false;
-    }
-  }
-  return true;
-}
-
-const EMPTY_ENVIRONMENT_SHELL_STATES: ReadonlyMap<EnvironmentId, EnvironmentShellState> = new Map();
-
-/** One map of every catalog environment's shell state, so aggregate UI (the
-    sidebar device grid) can read cached/live status and snapshot freshness
-    without one hook per environment. Values are stabilized: shell writes
-    replace state objects constantly, but unchanged entries keep identity. */
-let previousEnvironmentShellStates: ReadonlyMap<EnvironmentId, EnvironmentShellState> =
-  EMPTY_ENVIRONMENT_SHELL_STATES;
-export const environmentShellStatesAtom = Atom.make((get) => {
-  const catalog = get(environmentCatalog.catalogValueAtom);
-  const next = new Map<EnvironmentId, EnvironmentShellState>();
-  for (const environmentId of catalog.entries.keys()) {
-    next.set(environmentId, get(environmentShell.stateValueAtom(environmentId)));
-  }
-  if (shellStatesEqual(previousEnvironmentShellStates, next)) {
-    return previousEnvironmentShellStates;
-  }
-  previousEnvironmentShellStates = next;
-  return previousEnvironmentShellStates;
-}).pipe(Atom.withLabel("web-environment-shell-states"));
-
-/**
- * Every enabled machine has sent its live projects or has settled offline. Prompt links wait for
- * it before they decide a repository is missing: one offline machine must not hold a link
- * forever. A machine that has not started connecting yet is "available", not offline.
- */
 export const allReachableShellsLiveAtom = Atom.make((get) => {
   const catalog = get(environmentCatalog.catalogValueAtom);
   if (!catalogIsComplete(catalog, expectsPrimaryEnvironment())) return false;
